@@ -696,6 +696,23 @@
             opacity: 0.9;
         }
 
+        /* Order Preview */
+        .order-preview {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            max-height: 250px;
+            overflow-y: auto;
+            font-size: 11px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-family: 'Courier New', monospace;
+            border: 1px solid #ddd;
+            color: #333;
+        }
+
         /* Responsive */
         @media (max-width: 768px) {
             .header-container {
@@ -1077,6 +1094,32 @@
     </div>
 </div>
 
+<!-- Order Confirmation Modal -->
+<div class="modal" id="orderConfirmModal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal('orderConfirmModal')">&times;</span>
+        <h2 style="margin-bottom: 15px; text-align: center;">📋 Tetapkan Pesanan Anda</h2>
+        <p style="margin-bottom: 15px; text-align: center; font-size: 13px; color: #666;">Pesan akan dihantar ke WhatsApp dengan format seperti di bawah:</p>
+        
+        <div class="order-preview" id="orderPreview">
+            <!-- Pesanan akan ditampilkan di sini -->
+        </div>
+
+        <div class="form-group">
+            <label>Nomor Telefon *</label>
+            <input type="tel" id="phoneNumber" placeholder="Contoh: 0123456789" required>
+        </div>
+
+        <div class="form-group">
+            <label>Alamat Penghantaran *</label>
+            <textarea id="deliveryAddress" placeholder="Sila masukkan alamat lengkap untuk penghantaran" required></textarea>
+        </div>
+
+        <button class="btn btn-success" onclick="sendOrderToWhatsApp()">✅ Hantar ke WhatsApp</button>
+        <button class="btn btn-secondary" onclick="closeModal('orderConfirmModal')" style="margin-top: 10px; width: 100%;">Batal</button>
+    </div>
+</div>
+
 <!-- Footer -->
 <footer>
     <div class="footer-content">
@@ -1455,7 +1498,7 @@
         localStorage.setItem('nikoCart', JSON.stringify(cart));
     }
 
-    // Proceed to Checkout - Direct to WhatsApp
+    // Proceed to Checkout
     function proceedToCheckout() {
         if (!currentUser) {
             showAlert('Sila masuk terlebih dahulu', 'error');
@@ -1468,28 +1511,24 @@
             return;
         }
 
-        sendToWhatsApp();
+        generateOrderPreview();
+        openModal('orderConfirmModal');
+        toggleCart();
     }
 
-    // Send to WhatsApp - IMPROVED MESSAGE FORMAT
-    function sendToWhatsApp() {
-        if (!currentUser) {
-            showAlert('Sila masuk terlebih dahulu', 'error');
-            return;
-        }
-
+    // Generate Order Preview
+    function generateOrderPreview() {
         let message = "═════════════════════════════════════\n";
         message += "🛒 PESANAN CSNIK CUSTOM PART 🛒\n";
         message += "═════════════════════════════════════\n\n";
         
-        // Info Pembeli
         message += "📝 INFO PEMBELI:\n";
         message += "─────────────────────────────────────\n";
         message += "👤 Nama: " + currentUser.name + "\n";
         message += "📧 Email: " + currentUser.email + "\n";
-        message += "📱 Hubungi balik: [Sila berikan no. tel]\n\n";
+        message += "📱 No. Telefon: [Akan diisi]\n";
+        message += "📍 Alamat: [Akan diisi]\n\n";
         
-        // Senarai Barang
         message += "📦 SENARAI BARANG YANG DIPESAN:\n";
         message += "─────────────────────────────────────\n";
 
@@ -1509,7 +1548,57 @@
         const shipping = 25;
         const total = subtotal + shipping;
 
-        // Ringkasan Bayaran
+        message += "💳 RINGKASAN PEMBAYARAN:\n";
+        message += "─────────────────────────────────────\n";
+        message += "Subtotal (Barang):    RM " + subtotal.toLocaleString('ms-MY') + "\n";
+        message += "Kos Penghantaran:     RM " + shipping.toLocaleString('ms-MY') + "\n";
+        message += "═════════════════════════════════════\n";
+        message += "💵 JUMLAH PEMBAYARAN:  RM " + total.toLocaleString('ms-MY') + "\n";
+        message += "═════════════════════════════════════";
+
+        document.getElementById('orderPreview').textContent = message;
+    }
+
+    // Send Order to WhatsApp
+    function sendOrderToWhatsApp() {
+        const phoneNumber = document.getElementById('phoneNumber').value.trim();
+        const deliveryAddress = document.getElementById('deliveryAddress').value.trim();
+
+        if (!phoneNumber || !deliveryAddress) {
+            showAlert('Sila isi nomor telefon dan alamat penghantaran', 'error');
+            return;
+        }
+
+        let message = "═════════════════════════════════════\n";
+        message += "🛒 PESANAN CSNIK CUSTOM PART 🛒\n";
+        message += "═════════════════════════════════════\n\n";
+        
+        message += "📝 INFO PEMBELI:\n";
+        message += "─────────────────────────────────────\n";
+        message += "👤 Nama: " + currentUser.name + "\n";
+        message += "📧 Email: " + currentUser.email + "\n";
+        message += "📱 No. Telefon: " + phoneNumber + "\n";
+        message += "📍 Alamat: " + deliveryAddress + "\n\n";
+        
+        message += "📦 SENARAI BARANG YANG DIPESAN:\n";
+        message += "─────────────────────────────────────\n";
+
+        let subtotal = 0;
+        let itemNum = 1;
+
+        Object.values(cart).forEach(item => {
+            const itemTotal = item.price * item.quantity;
+            subtotal += itemTotal;
+            message += itemNum + ". " + item.name + "\n";
+            message += "   💰 Harga Unit: RM " + item.price.toLocaleString('ms-MY') + "\n";
+            message += "   📊 Kuantiti: " + item.quantity + " x\n";
+            message += "   ✅ Jumlah: RM " + itemTotal.toLocaleString('ms-MY') + "\n\n";
+            itemNum++;
+        });
+
+        const shipping = 25;
+        const total = subtotal + shipping;
+
         message += "💳 RINGKASAN PEMBAYARAN:\n";
         message += "─────────────────────────────────────\n";
         message += "Subtotal (Barang):    RM " + subtotal.toLocaleString('ms-MY') + "\n";
@@ -1518,15 +1607,12 @@
         message += "💵 JUMLAH PEMBAYARAN:  RM " + total.toLocaleString('ms-MY') + "\n";
         message += "═════════════════════════════════════\n\n";
         
-        // Langkah Seterusnya
         message += "📌 LANGKAH SETERUSNYA:\n";
         message += "─────────────────────────────────────\n";
         message += "1️⃣ Tim kami akan mengesahkan pesanan\n";
         message += "2️⃣ Sediakan bukti pembayaran (transfer)\n";
-        message += "3️⃣ Berikan alamat penghantaran lengkap\n";
-        message += "4️⃣ Barang akan dihantar dalam 1-3 hari\n\n";
+        message += "3️⃣ Barang akan dihantar dalam 1-3 hari\n\n";
         
-        // Metode Pembayaran
         message += "💰 METODE PEMBAYARAN:\n";
         message += "─────────────────────────────────────\n";
         message += "🏦 Bank Transfer (Maybank/CIMB/BNM)\n";
@@ -1537,7 +1623,7 @@
         message += "⭐ Kualiti Terjamin • Harga Kompetitif • Servis Terbaik\n";
         message += "═════════════════════════════════════";
 
-        const whatsappURL = `https://wasap.my/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+        const whatsappURL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
         
         // Simpan Pesanan
         const order = {
@@ -1548,6 +1634,8 @@
             subtotal,
             shipping,
             total,
+            deliveryAddress,
+            phoneNumber,
             date: new Date().toLocaleString('ms-MY'),
             status: 'pending'
         };
@@ -1562,8 +1650,7 @@
         updateCart();
         updateAdminStats();
 
-        toggleCart();
-
+        closeModal('orderConfirmModal');
         showAlert('Buka WhatsApp untuk menyelesaikan pesanan...', 'success');
 
         setTimeout(() => {
@@ -1586,7 +1673,6 @@
             registerForm.addEventListener('submit', handleRegister);
         }
 
-        // Close dropdown when clicking outside
         document.addEventListener('click', function(event) {
             const dropdown = document.getElementById('userDropdown');
             const userBtn = document.getElementById('userBtn');
@@ -1683,7 +1769,6 @@
                 dropdownHeader.textContent = `Selamat datang, ${currentUser.name}!`;
             }
 
-            // Clear old menu items
             dropdown.innerHTML = `<div class="dropdown-header" id="dropdownHeader">${dropdownHeader.textContent}</div>`;
 
             if (currentUser.isAdmin) {
@@ -1811,11 +1896,13 @@
         const registerModal = document.getElementById('registerModal');
         const addProductModal = document.getElementById('addProductModal');
         const userProfileModal = document.getElementById('userProfileModal');
+        const orderConfirmModal = document.getElementById('orderConfirmModal');
         
         if (event.target === loginModal) closeModal('loginModal');
         if (event.target === registerModal) closeModal('registerModal');
         if (event.target === addProductModal) closeModal('addProductModal');
         if (event.target === userProfileModal) closeModal('userProfileModal');
+        if (event.target === orderConfirmModal) closeModal('orderConfirmModal');
     }
 </script>
 
